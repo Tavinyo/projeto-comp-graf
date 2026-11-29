@@ -2,13 +2,13 @@
 
 Jogo de exploração e terror em primeira pessoa desenvolvido em **C++** com **OpenGL 2.1 (pipeline fixo)** e **GLUT**, como projeto final da disciplina de Computação Gráfica.
 
-## 👥 Integrantes
+## Integrantes
 * **Gustavo Antônio Sales Estevão**
 * **Gutemberg Kauã Soares Gomes**
 
 ---
 
-## 📋 Requisitos da Disciplina (Status)
+## Requisitos da Disciplina (Status)
 
 - [x] **OpenGL / GLUT:** Estrutura base com *double buffering* (`GLUT_DOUBLE`), loop de atualização a 60 FPS (`glutTimerFunc`) e otimização de geometria estática via *Display Lists* (`glNewList` / `glCallList`).
 - [x] **Visualização 3D:** Projeção perspectiva (`gluPerspective`), câmera em primeira pessoa controlada por teclado e mouse (`gluLookAt` com controle de *yaw* e *pitch*) e projeção ortográfica 2D (`gluOrtho2D`) para Menu e HUD.
@@ -19,7 +19,7 @@ Jogo de exploração e terror em primeira pessoa desenvolvido em **C++** com **O
 
 ---
 
-## ✨ Funcionalidades Implementadas até o Momento
+## Funcionalidades Implementadas até o Momento
 * **Menu e Estados de Jogo:** O jogo inicia pausado com o cursor livre; ao clicar ou pressionar `Enter`, o mouse é travado e ocultado no estilo FPS.
 * **Movimentação Suave (60 FPS):** Controle com `W A S D` normalizado (mesma velocidade na diagonal) e câmera livre com o mouse (*pitch* travado em ±89°).
 * **Corrida e Estamina:** Sistema de corrida segurando `Espaço` com barra de estamina no HUD e mecânica de exaustão (trava a corrida até recuperar 25% caso zere).
@@ -38,7 +38,7 @@ Jogo de exploração e terror em primeira pessoa desenvolvido em **C++** com **O
 
 ---
 
-## 🎮 Controles
+## Controles
 
 | Tecla / Ação | Função |
 | :--- | :--- |
@@ -53,7 +53,7 @@ Jogo de exploração e terror em primeira pessoa desenvolvido em **C++** com **O
 
 ---
 
-## 🛠️ Como Compilar e Executar
+## Como Compilar e Executar
 
 ### Linux (Ubuntu / Manjaro / WSL)
 Certifique-se de ter o `g++` e o `freeglut` instalados e rode:
