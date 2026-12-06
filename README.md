@@ -1,40 +1,26 @@
-# Labirinto de Terror 3D — Projeto de Computação Gráfica
+![Gameplay](imagedemo.jpg)
 
-Jogo de exploração e terror em primeira pessoa desenvolvido em **C++** com **OpenGL 2.1 (pipeline fixo)** e **GLUT**, como projeto final da disciplina de Computação Gráfica.
+# Noite do Krampus
 
-## Integrantes
-* **Gustavo Antônio Sales Estevão**
-* **Gutemberg Kauã Soares Gomes**
+Jogo 3D de terror e sobrevivência em primeira pessoa desenvolvido em **C++** com **OpenGL / FreeGLUT** para a disciplina de Computação Gráfica.
 
----
-
-## Requisitos da Disciplina (Status)
-
-- [x] **OpenGL / GLUT:** Estrutura base com *double buffering* (`GLUT_DOUBLE`), loop de atualização a 60 FPS (`glutTimerFunc`) e otimização de geometria estática via *Display Lists* (`glNewList` / `glCallList`).
-- [x] **Visualização 3D:** Projeção perspectiva (`gluPerspective`), câmera em primeira pessoa controlada por teclado e mouse (`gluLookAt` com controle de *yaw* e *pitch*) e projeção ortográfica 2D (`gluOrtho2D`) para Menu e HUD.
-- [x] **Visibilidade e Culling:** Remoção de superfícies ocultas com *Z-Buffer* (`GL_DEPTH_TEST`) e descarte de faces traseiras com *Back-face Culling* (`GL_CULL_FACE`).
-- [x] **Iluminação e Sombreamento:** Iluminação ambiente controlada, lanterna tipo *spotlight* acoplada à câmera (`GL_LIGHT0`), atenuação por distância, neblina exponencial (`GL_FOG`) e subdivisão de faces em malha para suavização do *Gouraud Shading*.
-- [ ] **Texturas:** *(Em andamento)* Aplicação de texturas nas paredes, chão e teto com `GL_MODULATE`.
-- [ ] **Curvas Paramétricas:** *(Em andamento)* Movimentação autônoma do monstro patrulhando o labirinto através de uma curva *Catmull-Rom*.
+O objetivo é explorar um labirinto congelado no escuro usando apenas uma lanterna, coletar **3 chaves** espalhadas pelo mapa e alcançar a porta de saída antes que o **Krampus** te pegue.
 
 ---
 
-## Funcionalidades Implementadas até o Momento
-* **Menu e Estados de Jogo:** O jogo inicia pausado com o cursor livre; ao clicar ou pressionar `Enter`, o mouse é travado e ocultado no estilo FPS.
-* **Movimentação Suave (60 FPS):** Controle com `W A S D` normalizado (mesma velocidade na diagonal) e câmera livre com o mouse (*pitch* travado em ±89°).
-* **Corrida e Estamina:** Sistema de corrida segurando `Espaço` com barra de estamina no HUD e mecânica de exaustão (trava a corrida até recuperar 25% caso zere).
-* **Labirinto 3D com Colisão:** Mapa gerado a partir de matriz `10x10` com detecção de colisão por raio e deslizamento suave nas paredes.
-* **Atmosfera de Terror:** Cenário escuro, foco de lanterna funcional mesmo a curta distância e neblina densa.
+## Funcionalidades Implementadas
 
----
-
-## Próximos Passos
-
-- [ ] Adicionar chaves coletáveis espalhadas pelo labirinto e porta de saída.
-- [ ] Implementar o monstro patrulhando via curva paramétrica (Catmull-Rom) + atalho para visualizar a curva.
-- [ ] Criar telas de Vitória e Game Over.
-- [ ] Carregar e aplicar texturas nas paredes, chão e teto.
-- [ ] ???.
+* **Labirinto 3D (15×15):** 3 variações de mapa sorteadas a cada partida, compiladas em *Display List* para melhor desempenho.
+* **Câmera em Primeira Pessoa:** movimentação com colisão AABB (deslizamento independente nos eixos X e Z) e controle de visão livre pelo mouse (`yaw` e `pitch`).
+* **Iluminação e Atmosfera:**
+  * Lanterna em formato de *spotlight* (`GL_LIGHT0`) fixa na câmera, com malha subdividida (16×16) nas paredes e no chão para suavizar o foco de luz.
+  * Neblina exponencial (`GL_EXP2`), sistema de partículas de neve contínua em volta do jogador e *skybox* esférica.
+* **Texturização:** carregamento de texturas de imagem (`stb_image`) para chão, paredes e céu, além de texturas procedurais geradas por ruído para o modelo do Krampus.
+* **Inimigo Articulado e IA:**
+  * Modelo 3D hierárquico do Krampus com animação de caminhada.
+  * Patrulha suave por **curva fechada Catmull-Rom** e perseguição dinâmica ao jogador quando há linha de visão livre (*raycast* no grid).
+* **Áudio 2D e 3D (`miniaudio`):** trilha de fundo, vento, passos com variação de pitch ao correr, efeitos sonoros (lanterna, chave, jumpscare, vitória) e áudio espacial 3D atenuado por distância no Krampus.
+* **Interface 2D (Projeção Ortogonal):** menu inicial, telas de vitória/derrota, barra de estamina (com mecânica de exaustão) e contador de chaves no HUD.
 
 ---
 
@@ -42,27 +28,50 @@ Jogo de exploração e terror em primeira pessoa desenvolvido em **C++** com **O
 
 | Tecla / Ação | Função |
 | :--- | :--- |
-| **`W` `A` `S` `D`** | Movimentar o personagem |
-| **Mouse** | Olhar ao redor (horizontal e vertical) |
-| **`Espaço` (segurar)** | Correr (consome estamina) |
-| **`Clique` / `Enter`** | Iniciar / retomar o jogo no Menu |
-| **`ESC`** | Pausar (voltar ao Menu) ou fechar o jogo (se já estiver no Menu) |
-| **`F`** | Ligar / desligar a lanterna |
-| **`L`** | Modo *debug*: Acender / apagar a luz geral do mapa |
-| **`G`** | Modo *debug*: Ligar / desligar a neblina |
+| **W, A, S, D** | Movimentar |
+| **Mouse** | Olhar ao redor |
+| **Espaço** | Correr (consome estamina) |
+| **F** | Ligar / desligar lanterna |
+| **ESC** | Pausar / voltar ao menu (ou sair se já estiver no menu) |
+| **ENTER / Clique** | Iniciar ou reiniciar partida no menu |
+| **L** | *(Debug)* Alternar iluminação geral do mapa |
+| **G** | *(Debug)* Alternar neblina |
+| **C** | *(Debug)* Exibir / ocultar a curva Catmull-Rom de patrulha |
+
+---
+
+## Estrutura do Projeto
+
+```text
+.
+├── jogo.cpp          # Loop principal, callbacks do GLUT, câmera e lógica do jogo
+├── globais.h         # Constantes, structs e variáveis globais compartilhadas
+├── mapas.h           # Matrizes 15x15, Catmull-Rom, colisão, raycast e desenho do cenário
+├── texturas.h        # Carregamento de imagens (stb_image) e texturas procedurais
+├── ambiente.h        # Sistema de partículas de neve e skybox
+├── audio.h           # Engine de áudio 2D/3D (miniaudio)
+├── interface.h       # Menu e HUD em projeção ortogonal 2D
+├── drawKrampus.cpp   # Modelagem 3D articulada do Krampus
+├── stb_image.h       # Biblioteca header-only para imagens
+├── miniaudio.h       # Biblioteca header-only para áudio
+├── texturas/         # Imagens do chão, paredes e céu
+└── sons/             # Arquivos de áudio (.wav / .mp3)
+```
 
 ---
 
 ## Como Compilar e Executar
 
-### Linux (Ubuntu / Manjaro / WSL)
-Certifique-se de ter o `g++` e o `freeglut` instalados e rode:
-```bash
-g++ jogo.cpp -o jogo -lGL -lGLU -lglut -lm && ./jogo
-```
-
-### Windows (MSYS2 — UCRT64)
-Com `mingw-w64-ucrt-x86_64-gcc` e `mingw-w64-ucrt-x86_64-freeglut` instalados, rode no terminal MSYS2 UCRT64:
+### Windows (MSYS2 / MinGW)
 ```bash
 g++ jogo.cpp -o jogo.exe -lfreeglut -lopengl32 -lglu32 && ./jogo.exe
 ```
+
+### Linux (GCC)
+```bash
+g++ jogo.cpp -o jogo -lGL -lGLU -lglut -lm -ldl -lpthread && ./jogo
+```
+
+## Grupo
+* **Gustavo Antônio Sales Estevão** 
+* **Gutemberg Kauã Soares Gomes**
