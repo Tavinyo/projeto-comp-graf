@@ -1,6 +1,83 @@
 #include <GL/glut.h>
+#include <cstdlib>//bibliotecas para funções em c++
+#include <cstdio>//bibliotecas para funções em c++
 #include <cmath> // para funcs matemáticas que serão usadas pra girar a camera
 #include <string> 
+#include <vector>
+#define STB_IMAGE_IMPLEMENTATION
+#include "stb_image.h" //biblioteca para texturas em png e jpeg
+#define MINIAUDIO_IMPLEMENTATION
+#include "miniaudio.h"
+
+
+
+//Função para inimigo
+GLuint makeProceduralTex(unsigned char rBase, unsigned char gBase, unsigned char bBase,
+                         unsigned char rVar,  unsigned char gVar,  unsigned char bVar,
+                         int seed) {
+    const int W = 64, H = 64;
+    std::vector<unsigned char> img(W * H * 3);
+    unsigned int rng = (unsigned int)seed * 1664525u + 1013904223u;
+
+    for (int y = 0; y < H; y++) {
+        for (int x = 0; x < W; x++) {
+            rng = rng * 1664525u + 1013904223u;
+            int n = (int)((rng >> 24) & 0xFF) - 128; // -128..127
+            float t = n / 128.0f;
+
+            auto clampByte = [](int v) -> unsigned char {
+                if (v < 0) return 0;
+                if (v > 255) return 255;
+                return (unsigned char)v;
+            };
+
+            int idx = (y * W + x) * 3;
+            img[idx + 0] = clampByte((int)rBase + (int)(t * rVar));
+            img[idx + 1] = clampByte((int)gBase + (int)(t * gVar));
+            img[idx + 2] = clampByte((int)bBase + (int)(t * bVar));
+        }
+    } 
+
+    GLuint id = 0;
+    glGenTextures(1, &id);
+    glBindTexture(GL_TEXTURE_2D, id);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, W, H, 0, GL_RGB, GL_UNSIGNED_BYTE, img.data());
+    return id;
+}
+
+// Função para carregar as texturas
+GLuint loadPNG(const char* filename) {
+    stbi_set_flip_vertically_on_load(true);
+
+    int width = 0, height = 0, channels = 0;
+    unsigned char* data = stbi_load(filename, &width, &height, &channels, 0);
+    if (!data) {
+        return 0;
+    }
+
+    GLenum format = GL_RGB;
+    if (channels == 4) format = GL_RGBA;
+    else if (channels == 1) format = GL_LUMINANCE;
+
+    GLuint texID = 0;
+    glGenTextures(1, &texID);
+    glBindTexture(GL_TEXTURE_2D, texID);
+
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+
+    glTexImage2D(GL_TEXTURE_2D, 0, format, width, height, 0,
+                 format, GL_UNSIGNED_BYTE, data);
+
+    stbi_image_free(data);
+    return texID;
+}
 
 // variaveis de posicao do jogador (camera) no mundo 3D
 float px = 6.0f; // esquerda/direita (eixo x) - centro da coluna 1 (1 * 4 + 2)
@@ -29,6 +106,19 @@ const int COLS = 10;
 const float CELL = 4.0f; // x/z de cada quadrado do mapa
 const float WALL_H = 4.0f; // altura das paredes
 GLuint mazeList = 0; // variável que guarda o ID da display list do mapa, pra desenhar mais rápido
+GLuint texFloor = 0;
+GLuint texKrampusFur  = 0; //Variaveis do modelo do krampus
+GLuint texKrampusCoat = 0;
+GLuint texKrampusHorn = 0;
+GLuint texSky = 0;
+GLUquadric *skyQuad = NULL;
+
+float kx = 6.0f;
+float kz = 26.0f;
+float kyaw = 90.0f;
+float kWalkPhase = 0.0f;
+
+#include "drawKrampus.cpp"
 
 // 1 = parede | 0 = livre
 int maze[ROWS][COLS] = {
@@ -44,12 +134,139 @@ int maze[ROWS][COLS] = {
     {1,1,1,1,1,1,1,1,1,1}
 };
 
+     // ---------------- neve ----------------
+const int NUM_FLOCOS = 1500;
+const float AREA_NEVE = 24.0f; // lado do quadrado de neve em volta do jogador
+const float TETO_NEVE = 6.0f;
+struct Floco { float x, y, z, vel, fase; };
+Floco neve[NUM_FLOCOS];
+ 
+float aleatorio(float a, float b) { return a + (b - a) * (rand() / (float)RAND_MAX); }
+ 
+void iniciarNeve() {
+    for (int i = 0; i < NUM_FLOCOS; i++)
+        neve[i] = { aleatorio(0, AREA_NEVE), aleatorio(0, TETO_NEVE), aleatorio(0, AREA_NEVE),
+                    aleatorio(0.012f, 0.035f), aleatorio(0.0f, 6.28f) };
+}
+ 
+void atualizarNeve() {
+    for (int i = 0; i < NUM_FLOCOS; i++) {
+        Floco &f = neve[i];
+        f.y -= f.vel;
+        f.fase += 0.03f;
+        f.x += sin(f.fase) * 0.004f; // balanço do vento
+        if (f.y < 0.0f) f.y += TETO_NEVE;
+    }
+}
+ 
+// repete o floco em volta do centro, assim a neve acompanha o jogador sem "grudar" nele
+float envolver(float v, float centro) {
+    float d = fmod(v - centro, AREA_NEVE);
+    if (d < 0) d += AREA_NEVE;
+    return centro + d - AREA_NEVE / 2;
+}
+ 
+void desenharNeve() {
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_POINT_BIT);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
+    glPointSize(2.5f);
+    glColor3f(0.8f, 0.83f, 0.9f);
+    glBegin(GL_POINTS);
+    for (int i = 0; i < NUM_FLOCOS; i++)
+        glVertex3f(envolver(neve[i].x, px), neve[i].y, envolver(neve[i].z, pz));
+    glEnd();
+    glPopAttrib();
+}
+
+// ---------------- áudio ----------------
+ma_engine audio;
+ma_sound musica, passos, somKrampus;
+bool audioOk = false, temMusica = false, temPassos = false, temKrampus = false;
+
+bool carregarLoop(ma_sound *s, const char *arquivo, ma_uint32 flags) {
+    if (ma_sound_init_from_file(&audio, arquivo, flags, NULL, NULL, s) != MA_SUCCESS) {
+        fprintf(stderr, "Nao consegui abrir %s\n", arquivo);
+        return false;
+    }
+    ma_sound_set_looping(s, MA_TRUE);
+    return true;
+}
+
+void iniciarAudio() {
+    if (ma_engine_init(NULL, &audio) != MA_SUCCESS) return;
+    audioOk = true;
+
+    temMusica = carregarLoop(&musica, "Musica.mp3", MA_SOUND_FLAG_STREAM);
+    if (temMusica) {
+        ma_sound_set_spatialization_enabled(&musica, MA_FALSE);
+        ma_sound_set_volume(&musica, 0.07f);
+        ma_sound_start(&musica);
+    }
+
+    temPassos = carregarLoop(&passos, "passos.wav", 0);
+    if (temPassos) ma_sound_set_spatialization_enabled(&passos, MA_FALSE);
+
+    temKrampus = carregarLoop(&somKrampus, "krampus.wav", 0);
+    if (temKrampus) {
+        // volume máximo até 2 unidades, zero a partir de 28
+        ma_sound_set_attenuation_model(&somKrampus, ma_attenuation_model_linear);
+        ma_sound_set_min_distance(&somKrampus, 2.0f);
+        ma_sound_set_max_distance(&somKrampus, 28.0f);
+        ma_sound_set_rolloff(&somKrampus, 1.0f);
+    }
+}
+
+void atualizarAudio(bool andando, bool correndo) {
+    if (!audioOk) return;
+
+    float rad = yaw * PI / 180.0f; // o ouvinte é a câmera
+    ma_engine_listener_set_position(&audio, 0, px, 1.7f, pz);
+    ma_engine_listener_set_direction(&audio, 0, cos(rad), 0.0f, sin(rad));
+
+    if (temKrampus) {
+        ma_sound_set_position(&somKrampus, kx, 2.0f, kz);
+        if (!inMenu && !ma_sound_is_playing(&somKrampus)) ma_sound_start(&somKrampus);
+        if (inMenu) ma_sound_stop(&somKrampus);
+    }
+
+    if (temPassos) {
+        ma_sound_set_pitch(&passos, correndo ? 1.5f : 1.0f);
+        if (andando && !ma_sound_is_playing(&passos)) ma_sound_start(&passos);
+        if (!andando) ma_sound_stop(&passos);
+    }
+}
+
+void tocarEfeito(const char *arquivo) {
+    if (audioOk) ma_engine_play_sound(&audio, arquivo, NULL);
+}
+
 // função auxiliar para desenhar texto na tela
 void drawText(float x, float y, std::string text) {
     glRasterPos2f(x, y); // "cursor" do texto na tela
     for (char c : text) {
         glutBitmapCharacter(GLUT_BITMAP_HELVETICA_18, c);
     }
+}
+
+void desenharCeu() {
+    if (!texSky) return;
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_DEPTH_BUFFER_BIT);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_FOG);
+    glDisable(GL_CULL_FACE);   // estamos olhando a esfera por dentro
+    glDepthMask(GL_FALSE);     // o céu nunca tapa nada
+    glEnable(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, texSky);
+    glColor3f(0.40f, 0.45f, 0.60f); // escurece para combinar com o clima do jogo
+
+    glPushMatrix();
+    glTranslatef(px, 1.7f, pz);     // acompanha a câmera, parece infinitamente longe
+    glRotatef(-90.0f, 1, 0, 0);     // polos para cima/baixo
+    gluSphere(skyQuad, 50.0, 32, 32);
+    glPopMatrix();
+
+    glPopAttrib();                  // restaura luz, neblina, culling e depth mask
 }
 
 // 6. desenha o menu na tela
@@ -168,6 +385,7 @@ void drawWallBlock(float x, float z) {
     float x0 = x, x1 = x + CELL;
     float z0 = z, z1 = z + CELL;
     glColor3f(0.65f, 0.65f, 0.68f); // um pouco mais clara pra responder melhor à luz
+    glBindTexture(GL_TEXTURE_2D, 0); // Deixar a textura apenas no chão por enquanto
 
     // 4 lados do bloco (em sentido anti-horário pro Back-face Culling funcionar)
     drawFace(x0, 0, z1,  x1, WALL_H, z1,   0, 0,  1); // sul
@@ -180,22 +398,28 @@ void drawWallBlock(float x, float z) {
 void drawFloorCell(float x, float z) {
     int div = 16;
     float step = CELL / div;
+    float tile = 2.0f;
 
-    glColor3f(0.25f, 0.28f, 0.25f);
+    glBindTexture(GL_TEXTURE_2D, texFloor);
+    glColor3f(1.0f, 1.0f, 1.0f);
     glNormal3f(0.0f, 1.0f, 0.0f);
     glBegin(GL_QUADS);
     for (int i = 0; i < div; i++) {
+        float u0 = ((float)i / div) * tile;
+        float u1 = ((float)(i + 1) / div) * tile;
         float xa = x + i * step;
         float xb = xa + step;
+
         for (int j = 0; j < div; j++) {
+            float v0 = ((float)j / div) * tile;
+            float v1 = ((float)(j + 1) / div) * tile;
             float za = z + j * step;
             float zb = za + step;
 
-            // Sentido anti-horário visto de cima (+Y) pro GL_CULL_FACE não esconder
-            glVertex3f(xa, 0.0f, zb);
-            glVertex3f(xb, 0.0f, zb);
-            glVertex3f(xb, 0.0f, za);
-            glVertex3f(xa, 0.0f, za);
+            glTexCoord2f(u0, v1); glVertex3f(xa, 0.0f, zb);
+            glTexCoord2f(u1, v1); glVertex3f(xb, 0.0f, zb);
+            glTexCoord2f(u1, v0); glVertex3f(xb, 0.0f, za);
+            glTexCoord2f(u0, v0); glVertex3f(xa, 0.0f, za);
         }
     }
     glEnd();
@@ -232,6 +456,7 @@ void display() {
 
     glEnable(GL_LIGHTING);
     glEnable(GL_COLOR_MATERIAL); // permite que a cor do objeto seja usada como cor do material
+   
 
     // luz ambiente geral do mapa (quase zero no escuro, alta no modo debug)
     GLfloat amb[] = {
@@ -278,7 +503,12 @@ void display() {
 
     // desenha o mapa usando a display list, que já contém o desenho do mapa (paredes e chão)
     // isso é mais rápido do que chamar drawMaze() toda vez, porque o OpenGL compila a lista de comandos uma vez só
+    glEnable(GL_TEXTURE_2D);
     glCallList(mazeList);
+    glDisable(GL_TEXTURE_2D);
+    drawKrampus(kx, kz, kyaw, kWalkPhase);
+    desenharNeve();
+    desenharCeu();
 
     if (inMenu) {
         drawMenu();
@@ -346,6 +576,9 @@ bool canWalk(float nx, float nz) {
 
 // timer é chamado a cada 16 ms (aprox. 60 fps) e atualiza a posição da câmera de acordo com as teclas pressionadas
 void timer(int value) {
+
+    atualizarNeve();
+
     // se o menu está aberto, não atualiza a posição da câmera
     if (!inMenu) {
         float rad   = yaw * PI / 180.0f;
@@ -377,6 +610,26 @@ void timer(int value) {
             if (stamina >= 100.0f) stamina = 100.0f;
             if (stamina >= 25.0f)  exhausted = false;
         }
+
+        //float toX = px - kx;
+        //float toZ = pz - kz;
+        //float dist = sqrt(toX * toX + toZ * toZ);
+
+        //if (dist > 1.2f) {
+            //float kSpeed = 0.055f;
+            //float kdx = (toX / dist) * kSpeed;
+            //float kdz = (toZ / dist) * kSpeed;
+
+           // kyaw = atan2(toZ, toX) * 180.0f / PI;
+
+            //bool moved = false;
+            //if (canWalk(kx + kdx, kz)) { kx += kdx; moved = true; }
+            //if (canWalk(kx, kz + kdz)) { kz += kdz; moved = true; }
+
+            //if (moved) {
+             //   kWalkPhase += 0.16f;
+           // }//
+      // }
 
         // normaliza o vetor de movimento pra não andar mais rápido na diagonal
         float len = sqrt(dx * dx + dz * dz);
@@ -433,11 +686,26 @@ int main(int argc, char** argv) {
     glutInitWindowSize(800, 600);
     glutCreateWindow("Resenha");
 
+    texKrampusFur  = makeProceduralTex(34, 28, 26, 18, 15, 14, 11);
+    texKrampusCoat = makeProceduralTex(125, 22, 24, 35, 10, 10, 22);
+    texKrampusHorn = makeProceduralTex(110, 92, 70, 25, 20, 16, 33);
+
+    glEnable(GL_TEXTURE_2D);
+    texFloor = loadPNG("Floortexture_snow.png");
+    texSky = loadPNG("Sky.png");
+    skyQuad = gluNewQuadric();
+    gluQuadricTexture(skyQuad, GL_TRUE);
+
+    iniciarNeve();
+    iniciarAudio();
+
+
     // cria uma display list do mapa pra desenhar mais rápido, chamando drawMaze() apenas uma vez
     mazeList = glGenLists(1);
     glNewList(mazeList, GL_COMPILE);
         drawMaze();
     glEndList();
+    glDisable(GL_TEXTURE_2D);
 
     glEnable(GL_DEPTH_TEST); // z-buffer (o que está na frente tapa o que está atrás)
     glEnable(GL_CULL_FACE);  // descarta faces traseiras
