@@ -45,15 +45,17 @@ O objetivo é explorar um labirinto congelado no escuro usando apenas uma lanter
 ```text
 .
 ├── jogo.cpp          # Loop principal, callbacks do GLUT, câmera e lógica do jogo
-├── globais.h         # Constantes, structs e variáveis globais compartilhadas
-├── mapas.h           # Matrizes 15x15, Catmull-Rom, colisão, raycast e desenho do cenário
-├── texturas.h        # Carregamento de imagens (stb_image) e texturas procedurais
-├── ambiente.h        # Sistema de partículas de neve e skybox
-├── audio.h           # Engine de áudio 2D/3D (miniaudio)
-├── interface.h       # Menu e HUD em projeção ortogonal 2D
-├── drawKrampus.cpp   # Modelagem 3D articulada do Krampus
-├── stb_image.h       # Biblioteca header-only para imagens
-├── miniaudio.h       # Biblioteca header-only para áudio
+├── include/
+  ├── globais.h         # Constantes, structs e variáveis globais compartilhadas
+  ├── mapas.h           # Matrizes 15x15, Catmull-Rom, colisão, raycast e desenho do cenário
+  ├── texturas.h        # Carregamento de imagens (stb_image) e texturas procedurais
+  ├── ambiente.h        # Sistema de partículas de neve e skybox
+  ├── audio.h           # Engine de áudio 2D/3D (miniaudio)
+  ├── interface.h       # Menu e HUD em projeção ortogonal 2D
+  ├── drawKrampus.cpp   # Modelagem 3D articulada do Krampus
+├── libs/
+  ├── stb_image.h       # Biblioteca header-only para imagens
+  ├── miniaudio.h       # Biblioteca header-only para áudio
 ├── texturas/         # Imagens do chão, paredes e céu
 └── sons/             # Arquivos de áudio (.wav / .mp3)
 ```
