@@ -107,6 +107,7 @@ const float CELL = 4.0f; // x/z de cada quadrado do mapa
 const float WALL_H = 4.0f; // altura das paredes
 GLuint mazeList = 0; // variável que guarda o ID da display list do mapa, pra desenhar mais rápido
 GLuint texFloor = 0;
+GLuint textWall = 0;
 GLuint texKrampusFur  = 0; //Variaveis do modelo do krampus
 GLuint texKrampusCoat = 0;
 GLuint texKrampusHorn = 0;
@@ -197,14 +198,14 @@ void iniciarAudio() {
     if (ma_engine_init(NULL, &audio) != MA_SUCCESS) return;
     audioOk = true;
 
-    temMusica = carregarLoop(&musica, "Musica.mp3", MA_SOUND_FLAG_STREAM);
+    temMusica = carregarLoop(&musica, "WindWinter.wav", MA_SOUND_FLAG_STREAM);
     if (temMusica) {
         ma_sound_set_spatialization_enabled(&musica, MA_FALSE);
         ma_sound_set_volume(&musica, 0.07f);
         ma_sound_start(&musica);
     }
 
-    temPassos = carregarLoop(&passos, "passos.wav", 0);
+    temPassos = carregarLoop(&passos, "Passos.wav", 0);
     if (temPassos) ma_sound_set_spatialization_enabled(&passos, MA_FALSE);
 
     temKrampus = carregarLoop(&somKrampus, "krampus.wav", 0);
@@ -212,7 +213,7 @@ void iniciarAudio() {
         // volume máximo até 2 unidades, zero a partir de 28
         ma_sound_set_attenuation_model(&somKrampus, ma_attenuation_model_linear);
         ma_sound_set_min_distance(&somKrampus, 2.0f);
-        ma_sound_set_max_distance(&somKrampus, 28.0f);
+        ma_sound_set_max_distance(&somKrampus, 15.0f);
         ma_sound_set_rolloff(&somKrampus, 1.0f);
     }
 }
@@ -358,24 +359,32 @@ void drawHUD() {
 
 // 8. função que desenha uma parede (face) dividida em NxN pra luz da lanterna pegar no meio dela
 void drawFace(float x0, float y0, float z0, float x1, float y1, float z1,
-              float nx, float ny, float nz) {
+              float nx, float ny, float nz, float tileU = 1.0f, float tileV = 1.0f) {
     int div = 16;
     glNormal3f(nx, ny, nz);
     glBegin(GL_QUADS);
     for (int i = 0; i < div; i++) {
         float t0 = (float)i / div;
         float t1 = (float)(i + 1) / div;
+        float u0 = t0 * tileU;
+        float u1 = t1 * tileU;
         float xa = x0 + (x1 - x0) * t0, xb = x0 + (x1 - x0) * t1;
         float za = z0 + (z1 - z0) * t0, zb = z0 + (z1 - z0) * t1;
 
         for (int j = 0; j < div; j++) {
+            float s0 = (float)j / div;
+            float s1 = (float)(j + 1) / div;
+            // v invertido porque loadPNG usa stbi_set_flip_vertically_on_load(true)
+            float v0 = (1.0f - s0) * tileV;
+            float v1 = (1.0f - s1) * tileV;
+
             float ya = y0 + (y1 - y0) * ((float)j / div);
             float yb = y0 + (y1 - y0) * ((float)(j + 1) / div);
 
-            glVertex3f(xa, ya, za);
-            glVertex3f(xb, ya, zb);
-            glVertex3f(xb, yb, zb);
-            glVertex3f(xa, yb, za);
+            glTexCoord2f(u0, v0); glVertex3f(xa, ya, za);
+            glTexCoord2f(u1, v0); glVertex3f(xb, ya, zb);
+            glTexCoord2f(u1, v1); glVertex3f(xb, yb, zb);
+            glTexCoord2f(u0, v1); glVertex3f(xa, yb, za);
         }
     }
     glEnd();
@@ -384,8 +393,8 @@ void drawFace(float x0, float y0, float z0, float x1, float y1, float z1,
 void drawWallBlock(float x, float z) {
     float x0 = x, x1 = x + CELL;
     float z0 = z, z1 = z + CELL;
-    glColor3f(0.65f, 0.65f, 0.68f); // um pouco mais clara pra responder melhor à luz
-    glBindTexture(GL_TEXTURE_2D, 0); // Deixar a textura apenas no chão por enquanto
+    glColor3f(1.0f, 1.0f, 1.0f); // um pouco mais clara pra responder melhor à luz
+    glBindTexture(GL_TEXTURE_2D, textWall); // Deixar a textura apenas no chão por enquanto
 
     // 4 lados do bloco (em sentido anti-horário pro Back-face Culling funcionar)
     drawFace(x0, 0, z1,  x1, WALL_H, z1,   0, 0,  1); // sul
@@ -535,7 +544,9 @@ void reshape(int w, int h) {
 void keyDown(unsigned char k, int x, int y) {
     keys[k] = true;
 
-    if (k == 'f' || k == 'F') flashlightOn = !flashlightOn;
+    if (k == 'f' || k == 'F') { flashlightOn = !flashlightOn;
+    tocarEfeito("Click.wav"); 
+    }
     if (k == 'l' || k == 'L') debugLight   = !debugLight;
     if (k == 'g' || k == 'G') useFog       = !useFog;
     
@@ -692,6 +703,7 @@ int main(int argc, char** argv) {
 
     glEnable(GL_TEXTURE_2D);
     texFloor = loadPNG("Floortexture_snow.png");
+    textWall = loadPNG("Walltexture.jpg");
     texSky = loadPNG("Sky.png");
     skyQuad = gluNewQuadric();
     gluQuadricTexture(skyQuad, GL_TRUE);
