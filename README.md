@@ -52,10 +52,10 @@ O objetivo é explorar um labirinto congelado no escuro usando apenas uma lanter
   ├── ambiente.h        # Sistema de partículas de neve e skybox
   ├── audio.h           # Engine de áudio 2D/3D (miniaudio)
   ├── interface.h       # Menu e HUD em projeção ortogonal 2D
-  ├── drawKrampus.cpp   # Modelagem 3D articulada do Krampus
+  └── drawKrampus.cpp   # Modelagem 3D articulada do Krampus
 ├── libs/
   ├── stb_image.h       # Biblioteca header-only para imagens
-  ├── miniaudio.h       # Biblioteca header-only para áudio
+  └── miniaudio.h       # Biblioteca header-only para áudio
 ├── texturas/         # Imagens do chão, paredes e céu
 └── sons/             # Arquivos de áudio (.wav / .mp3)
 ```
