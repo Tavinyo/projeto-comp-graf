@@ -74,6 +74,18 @@ g++ jogo.cpp -o jogo.exe -lfreeglut -lopengl32 -lglu32 && ./jogo.exe
 g++ jogo.cpp -o jogo -lGL -lGLU -lglut -lm -ldl -lpthread && ./jogo
 ```
 
-## Grupo
-* **Gustavo Antônio Sales Estevão** 
-* **Gutemberg Kauã Soares Gomes**
+## Integrantes e Divisão de Tarefas
+
+### **Gustavo Antônio Sales Estevão**
+* **Estrutura Base e Renderização:** Configuração do OpenGL/GLUT (*double buffering*, loop a 60 FPS via `glutTimerFunc`, Z-Buffer, *Back-face Culling* e otimização do mapa com *Display Lists*).
+* **Câmera e Movimentação:** Câmera FPS com mouse e teclado (`gluLookAt` com *yaw*/*pitch*), movimentação `WASD` normalizada, sistema de corrida com estamina/exaustão e colisão com deslizamento nas paredes.
+* **Iluminação e Atmosfera:** Lanterna *spotlight* (`GL_LIGHT0`) acoplada à câmera, subdivisão de faces 16×16 para *Gouraud Shading*, neblina exponencial (`GL_EXP2`) e atalhos de *debug* (`L`, `G`, `C`).
+* **Interface 2D (`interface.h`):** Projeção ortográfica (`gluOrtho2D`) para Menu inicial, HUD (barra de estamina e contador de chaves) e telas de Vitória e Game Over.
+* **Mapas, Curvas e IA (`mapas.h`):** Criação dos 3 labirintos 15×15, sorteio de chaves, porta de saída, patrulha autônoma via curva **Catmull-Rom** e perseguição com *raycast* de linha de visão.
+* **Integração e Organização:** Modularização do código em *headers* (`include/`), ajustes finais de áudio/gameplay e documentação (`README.md`).
+
+### **Gutemberg Kauã Soares Gomes**
+* **Modelagem Hierárquica e Animação (`drawKrampus`):** Construção do modelo 3D articulado do Krampus com 24 juntas encadeadas (`glPushMatrix`/`glPopMatrix`), sombreamento *flat* e animação procedural por senoides.
+* **Texturas (`texturas.h`):** Carregamento de texturas externas via `stb_image.h` (chão, paredes e céu) e gerador de texturas procedurais com ruído RGB (`makeProceduralTex`) para os materiais do Krampus.
+* **Ambiente (`ambiente.h`):** Sistema de partículas de neve infinita com aritmética modular e *skybox* esférica (`gluSphere`).
+* **Áudio (`audio.h`):** Implementação base do sistema sonoro com `miniaudio.h`, incluindo trilha/efeitos 2D, variação de *pitch* nos passos e áudio espacial 3D atenuado para o Krampus. 
